@@ -40,15 +40,20 @@ SystemDemo/
 
 ### 2.1 提示词架构 (Placeholder Prompt Injection)
 系统底层不直接向模型发送原始文本，而是经过多层处理：
-- **占位符注入**: 预置方案的 Prompt 模板通过 `{user_prompt}` 占位符决定用户输入词的插入位置（如：`A cat, {user_prompt}, cinematic lighting`）。若模板中未显式定义占位符，系统自动执行 `User Prompt + Preinstall Prompt` 的线性拼接。
-- **视觉反推技术**: 利用 `prompt_service.py` 中的高性能 VLM (如 Qwen2.5-VL)，通过零样本文本描述技术（Zero-shot Captioning）将用户参考图转化为通用 AI 图像生成提示词。
+- **占位符注入**: 预置方案的 Prompt 模板通过 `{user_prompt}` 占位符决定用户输入词的插入位置。若模板中未显式定义占位符，系统自动执行 `User Prompt + Preinstall Prompt` 的线性拼接。
+- **双图输入支持**: 系统支持并行上传**主图 (Primary)**与**参考图 (Secondary)**。主图作为生成基准，参考图提供风格或元素引导（对应后端 `image` 与 `image2` 字段）。
+- **视觉反推技术**: 利用 `prompt_service.py` 中的高性能 VLM 提示词提取服务，通过二创功能将参考图转化为通用提示词。开启二创时，系统会显示 **全屏分析遮罩** 并在终端输出详细的请求 Payload 日志。
 
-### 2.2 多模型动态调度 (Dynamic Dispatch)
-根据任务类型自动切换引擎：
-- **Gemini 引擎**: 用于需要 **原生比例 (Aspect Ratio)** 支持、多步推理或高分辨率输出的场景。（qwen 暂时已弃用，后续调研其它低成本模型）
-- **Qwen 引擎**: 用于 **精准图像编辑 (In-painting/Style-transfer)**，通过原生api参数比例控制。
+### 2.2 多模型引擎 (Model Engines)
+- **Gemini 2.5 Flash**: **系统默认引擎**。提供卓越的指令遵循能力、原生比例支持及高响应速度。
+- **Qwen Edit**: 专注于高精度的图像局部编辑与风格迁移。
 
-### 2.3 开发自动化工具 (Developer Tooling)
+### 2.3 UI 交互优化 (User Experience)
+- **输入保留**: 在 CNC 与 Laser 模式间切换时，系统会自动保留输入框中的提示词，优化创作流连贯性。
+- **现代化分栏**: 输入区域采用文本与图片上传左右分栏设计，卡片形式纵向堆叠，视觉布局更紧致美观。
+- **实时状态反馈**: 提示词提取和图像生成过程均有全屏遮罩或加载动画提示，极大减少了操作时的盲目等待。
+
+### 2.4 开发自动化工具 (Developer Tooling)
 位于 `backend/development_tool/` 下的工具链极大地简化了数据维护：
 - `import_preinstalls.py`: 自动读取 PNG 文件的 `tEXt` 块元数据，实现一键同步本地样式到数据库。
 - `import_templates.py`: 扫描并同步创意模板库，支持根据文件名智能识别设备分类（CNC/Laser）。

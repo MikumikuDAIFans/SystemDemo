@@ -45,35 +45,42 @@ backend/
 ## 3. 关键业务流程
 
 ### 3.1 图像生成流 (POST /api/generate)
-1. **输入处理**: 接收主输入图、参考图、Prompt 及预置方案 ID。
+1. **输入处理**: 接收主输入图 (`image`)、参考图 (`image2`)、Prompt 及预置方案 ID。
 2. **逻辑注入**: 
    - 依据 `preinstall_id` 从数据库获取 `Type` 和 `Prompt 模板`。
    - **提示词合成**: 检查模板是否含有 `{user_prompt}`，执行占位符替换或线性拼接。
-   - **特殊处理**: 若 `Type == TagElementTransfer`，执行“双图互换”逻辑，从小图中提取元素特征而从主图中提取底色。
+   - **特殊处理 (TagElementTransfer)**: 
+     - 逻辑：系统会将此时的 `image` (模板白模/主图) 与 `image2` (风格参考图) 进行角色语义关联。
+     - Gemini 模式下，系统通过 Multi-modal Part 传入两张图，由 Prompt 指导模型将 `image2` 的特定元素“搬运”并适配到 `image` 的结构中。
 3. **比例自适应**:
    - Qwen: 注入 "at 16:9 aspect ratio" 等文本后缀。
-   - Gemini: 设置 `generationConfig.imageConfig.aspectRatio` 物理参数。
+   - Gemini: 设置 `generationConfig.imageConfig.aspectRatio` 参数（支持 1:1, 16:9, 9:16 等 10 种原生比例）。
 4. **模型执行**: 调度对应 Service。
-5. **元数据持久化**: 调用 `PIL` 将当前的 Prompt 和工艺参数写入生成的 PNG 文件的 `tEXt` 分块。
+5. **元数据持久化**: 调用 `PIL` 将工艺参数写入 PNG 的 `tEXt` 分块。
 
-### 3.2 风格库自动导入逻辑
-开发工具通过 `import_preinstalls.py` 实现离线资源与在线库的同步：
-- 读取 PNG 头部 8 字节后的 Chunk 流。
-- 解析 `tEXt` 标识，提取 `payload` 关键字。
-- 将 JSON 格式的工艺参数反序列化并更新至数据库。
+### 3.2 元数据内嵌规范 (PNG Metadata Schema)
+系统生成的 PNG 均包含 `payload` 关键字，其 JSON 结构如下：
+```json
+{
+  "model": "gemini-2.0-flash-exp",
+  "prompt": "original assembled prompt content",
+  "Type": "TagElementTransfer",
+  "equipment": "CNC",
+  "label": "Relief",
+  "name": "Classic Ornament"
+}
+```
+该元数据由 `import_preinstalls.py` 解析并同步至数据库，确保“资源文件即数据库条目”。
 
 ---
 
-## 4. 数据库模型
+## 4. 核心服务组件
 
-### 4.1 Preinstall (预置风格)
-- `modle`: 映射调度引擎 (qwen/gemini)。
-- `Type`: 任务原子类型。
-- `prompt`: 包含 `{user_prompt}` 占位符或作为后缀的风格提示词模板。
-- `equipment/label`: 工艺属性，用于前端级联过滤。
+### 4.1 Prompt Service (VLM 反推)
+位于 `services/prompt_service.py`，调用 SiliconFlow 的 Qwen-VL 模型。其核心职责是让用户在点击“二创 (Remix)”时，将参考图自动转化为可编辑的高质量提示词，实现“以图生词”。
 
-### 4.2 Template (底图)
-- 存储用户可选的熊猫、白模等原始素材路径。
+### 4.2 API 调度器
+`main.py` 充当调度器，处理 FastAPI 的 `UploadFile` 对象。它负责在将二进制流发送给 AI 服务前，先进行可选的格式检查及白膜占位图生成（若用户未上传主图）。
 
 ---
 
@@ -83,7 +90,7 @@ backend/
 1. **路径管理**: 严格区分静态资源路径与运行时临时路径。
 2. **PNG Chunk 写入**: 必须保留生成后将 Prompt 和 ID 写入 PNG 元数据的逻辑，否则离线元数据编辑器将失效。
 3. **API 轮询**: Qwen 接口建议保留多 Key 轮询机制以应对 QPS 限制。
-4. **SSL 绕过**: 在某些内网企业环境下，调用外部大模型 API 需要设置 `verify=False` 并在代码级绕过系统 HTTP 代理。
+4. **代理策略**: 内部调用 SiliconFlow 或 Google API 时，需支持显式跳过 `127.0.0.1` 代理以避免证书报错。
 
 ---
 
