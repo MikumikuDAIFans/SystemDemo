@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WoodAI Studio - 首页</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React & ReactDOM -->
+    <script src="/static/libs/react.development.js"></script>
+    <script src="/static/libs/react-dom.development.js"></script>
+    <!-- Babel for JSX -->
+    <script src="/static/libs/babel.min.js"></script>
+    <!-- Axios -->
+    <script src="/static/libs/axios.min.js"></script>
+
+    <script>
+        // Tailwind Configuration
+        tailwind.config = {
+            darkMode: ["class"],
+            theme: {
+                extend: {
+                    colors: {
+                        border: "hsl(var(--border))",
+                        input: "hsl(var(--input))",
+                        ring: "hsl(var(--ring))",
+                        background: "hsl(var(--background))",
+                        foreground: "hsl(var(--foreground))",
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.5s ease-out',
+                        'fade-in-up': 'fadeInUp 0.5s ease-out',
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'bounce-slight': 'bounceSlight 2s infinite',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        },
+                        fadeInUp: {
+                            '0%': { opacity: '0', transform: 'translateY(10px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        },
+                        bounceSlight: {
+                            '0%, 100%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(-5px)' },
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+
+    <style>
+        :root {
+            --background: 0 0% 100%;
+            --foreground: 222.2 84% 4.9%;
+            --border: 214.3 31.8% 91.4%;
+        }
+
+        .scrollbar-hide {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar {
+            height: 6px;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #e2e2e2;
+            border-radius: 10px;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #d1d1d1;
+        }
+    </style>
+</head>
+
+<body class="bg-[#F8F5F2] font-sans text-stone-800">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useMemo } = React;
+
+        // --- Icons (Lucide Style) ---
+        const IconBase = ({ children, size = 24, className = "", ...props }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`lucide ${className}`} {...props}>{children}</svg>
+        );
+        const Box = (props) => <IconBase {...props}><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /><path d="m3.3 7 8.7 5 8.7-5" /><path d="M12 22V12" /></IconBase>;
+        const Layers = (props) => <IconBase {...props}><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z" /><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65" /><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65" /></IconBase>;
+        const Zap = (props) => <IconBase {...props}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" /></IconBase>;
+        const Upload = (props) => <IconBase {...props}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" x2="12" y1="3" y2="15" /></IconBase>;
+        const ChevronRight = (props) => <IconBase {...props}><path d="m9 18 6-6-6-6" /></IconBase>;
+        const ChevronDown = (props) => <IconBase {...props}><path d="m6 9 6 6 6-6" /></IconBase>;
+        const ChevronUp = (props) => <IconBase {...props}><path d="m18 15-6-6-6 6" /></IconBase>;
+        const MoreHorizontal = (props) => <IconBase {...props}><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" /></IconBase>;
+        const X = (props) => <IconBase {...props}><path d="M18 6 6 18" /><path d="m6 6 12 12" /></IconBase>;
+        const Filter = (props) => <IconBase {...props}><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" /></IconBase>;
+        const Settings = (props) => <IconBase {...props}><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.1a2 2 0 0 1-1-1.72v-.51a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" /><circle cx="12" cy="12" r="3" /></IconBase>;
+        const Palette = (props) => <IconBase {...props}><circle cx="13.5" cy="6.5" r=".5" /><circle cx="17.5" cy="10.5" r=".5" /><circle cx="8.5" cy="7.5" r=".5" /><circle cx="6.5" cy="12.5" r=".5" /><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z" /></IconBase>;
+        const Wand2 = (props) => <IconBase {...props}><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72" /><path d="m14 7 3 3" /><path d="M5 6v4" /><path d="M19 14v4" /><path d="M10 2v2" /><path d="M7 8H3" /><path d="M21 16h-4" /><path d="M11 3H9" /></IconBase>;
+        const Search = (props) => <IconBase {...props}><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></IconBase>;
+        const Image = (props) => <IconBase {...props}><rect width="18" height="18" x="3" y="3" rx="2" ry="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></IconBase>;
+        const Stars = (props) => <IconBase {...props}><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1-1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" /><path d="M5 3v4" /><path d="M9 3v4" /><path d="M3 5h4" /><path d="M3 9h4" /></IconBase>;
+
+        // --- Data & Config ---
+        const CATEGORIES = [
+            {
+                id: 'cnc',
+                label: 'CNC 数控',
+                icon: Layers,
+                color: 'text-indigo-600',
+                placeholder: '描述浮雕画面或拼装结构需求 (支持换行)...',
+                tag: '🗿 CNC 加工中心',
+                desc: '包含 2.5D 灰度浮雕与 3D 立体拼装结构设计',
+                availableTags: {
+                    themes: ['基督教主题', '春节主题', '建筑', '花鸟', '昆虫', '交通工具', '恐龙'],
+                    items: ['整版浮雕', '十字架', '屏风', '茶盘', '模型摆件', '收纳盒', '灯具'],
+                    difficulty: ['入门级', '进阶级', '大师级']
+                }
+            },
+            {
+                id: 'laser',
+                label: 'Laser 激光',
+                icon: Zap,
+                color: 'text-orange-500',
+                placeholder: '描述激光切割或蚀刻的图案...',
+                tag: '⚡ 激光雕刻机',
+                desc: '专注于矢量切割路径与高精度蚀刻纹理生成',
+                availableTags: {
+                    themes: ['线描', '剪影', '版画', '文字排版', '赛博朋克', '极简主义'],
+                    items: ['名片', '招牌', '手机壳', '菜板', '杯垫', '勋章', '挂饰'],
+                    difficulty: ['入门级', '进阶级']
+                }
+            }
+        ];
+
+        // --- Main App ---
+        function App() {
+            // Global State
+            const [activeTab, setActiveTab] = useState('cnc');
+
+            // Data State
+            const [styles, setStyles] = useState([]);
+            const [templates, setTemplates] = useState([]);
+            const [allTags, setAllTags] = useState([]);
+            const [dbTags, setDbTags] = useState([]); // Dynamic tags from DB
+
+            // Selection State
+            const [selectedStyle, setSelectedStyle] = useState(null);
+            const [selectedTags, setSelectedTags] = useState([]);
+            const [selectedAsset, setSelectedAsset] = useState(null);
+
+            // Style Filtering State
+            const [selectedStyleTab, setSelectedStyleTab] = useState('全部');
+            const [styleSearch, setStyleSearch] = useState('');
+            const [isStylePanelOpen, setIsStylePanelOpen] = useState(true);
+
+            // Input State
+            const [inputValue, setInputValue] = useState('');
+            const [primaryImage, setPrimaryImage] = useState(null);     // 图片1: 主图/底图 → 后端 image 字段
+            const [secondaryImage, setSecondaryImage] = useState(null); // 图片2: 参考图/风格图 → 后端 image2 字段
+            const [isFocused, setIsFocused] = useState(false);
+            const inputRef = useRef(null);
+            const primaryFileInputRef = useRef(null);
+            const secondaryFileInputRef = useRef(null);
+
+            // Aspect Ratio State
+            const [aspectRatio, setAspectRatio] = useState('Original');
+            const [customArW, setCustomArW] = useState(16);
+            const [customArH, setCustomArH] = useState(9);
+            const ASPECT_RATIOS = ['Original', '1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'];
+
+            // Loading State
+            const [isLoading, setIsLoading] = useState(true);
+            const [isGenerating, setIsGenerating] = useState(false);
+            const [isAnalyzing, setIsAnalyzing] = useState(false);
+
+            const currentContext = CATEGORIES.find(c => c.id === activeTab) || CATEGORIES[0];
+            const IconComponent = currentContext.icon;
+
+            // Fetch Initial Data & Tags (re-fetch tags when activeTab changes)
+            useEffect(() => {
+                const fetchAppData = async () => {
+                    try {
+                        setIsLoading(true);
+                        const [stylesRes, templatesRes] = await Promise.all([
+                            axios.get('/api/preinstalls'),
+                            axios.get('/api/templates')
+                        ]);
+                        setStyles(stylesRes.data);
+                        setTemplates(templatesRes.data);
+                    } catch (error) {
+                        console.error("Failed to load initial data:", error);
+                    } finally {
+                        setIsLoading(false);
+                    }
+                };
+                fetchAppData();
+            }, []);
+
+            useEffect(() => {
+                const fetchTags = async () => {
+                    try {
+                        const tagsRes = await axios.get(`/api/tags?category=${activeTab}`);
+                        setDbTags(tagsRes.data);
+                    } catch (error) {
+                        console.error("Failed to load tags:", error);
+                    }
+                };
+                fetchTags();
+            }, [activeTab]);
+
+            // --- Logic: Style Filtering ---
+            // 1. Get all unique labels from styles for tabs (respecting current category)
+            const styleTabs = useMemo(() => {
+                const labels = new Set(['全部']);
+                styles.forEach(s => {
+                    // Only include labels from styles that match the current Equipment
+                    if (s.equipment && s.equipment.toLowerCase() === activeTab) {
+                        if (s.label) {
+                            s.label.split(',').forEach(l => labels.add(l.trim()));
+                        }
+                    }
+                });
+                return Array.from(labels);
+            }, [styles, activeTab]);
+
+            // 2. Filter visible style cards
+            const visibleStyles = useMemo(() => {
+                return styles.filter(s => {
+                    // Filter by Equipment (CNC/Laser)
+                    if (s.equipment && s.equipment.toLowerCase() !== activeTab) return false;
+
+                    // Filter by Tab (Label)
+                    const sLabels = s.label ? s.label.split(',').map(l => l.trim()) : [];
+                    if (selectedStyleTab !== '全部' && !sLabels.includes(selectedStyleTab)) return false;
+
+                    // Filter by Search
+                    if (styleSearch) {
+                        const searchLower = styleSearch.toLowerCase();
+                        const nameMatch = s.name.toLowerCase().includes(searchLower);
+                        const labelMatch = sLabels.some(l => l.toLowerCase().includes(searchLower));
+                        if (!nameMatch && !labelMatch) return false;
+                    }
+
+                    return true;
+                });
+            }, [styles, activeTab, selectedStyleTab, styleSearch]);
+
+
+            // --- Logic: Template Filtering ---
+            const filteredTemplates = useMemo(() => {
+                return templates.filter(t => {
+                    if (t.category && t.category !== activeTab) return false;
+
+                    if (selectedTags.length > 0) {
+                        const templateTags = t.tags ? t.tags.split(',').map(tag => tag.trim()) : [];
+                        const hasAllTags = selectedTags.every(tag => templateTags.includes(tag));
+                        if (!hasAllTags) return false;
+                    }
+                    return true;
+                });
+            }, [templates, activeTab, selectedTags]);
+
+
+            // --- Handlers ---
+            const handleTabClick = (id) => {
+                setActiveTab(id);
+                setSelectedStyle(null);
+                setSelectedTags([]);
+                setSelectedStyleTab('全部');
+            };
+
+            const toggleTag = (tag) => {
+                if (selectedTags.includes(tag)) {
+                    setSelectedTags(selectedTags.filter(t => t !== tag));
+                } else {
+                    setSelectedTags([...selectedTags, tag]);
+                }
+            };
+
+            const clearFilter = (e) => {
+                e?.stopPropagation();
+                setSelectedTags([]);
+                setSelectedStyle(null);
+            };
+
+            const handlePrimaryImageUpload = (e) => {
+                const file = e.target.files[0];
+                if (file) setPrimaryImage(file);
+            };
+
+            const handleSecondaryImageUpload = (e) => {
+                const file = e.target.files[0];
+                if (file) setSecondaryImage(file);
+            };
+
+            const removePrimaryImage = (e) => {
+                e.stopPropagation();
+                setPrimaryImage(null);
+                if (primaryFileInputRef.current) primaryFileInputRef.current.value = '';
+            };
+
+            const removeSecondaryImage = (e) => {
+                e.stopPropagation();
+                setSecondaryImage(null);
+                if (secondaryFileInputRef.current) secondaryFileInputRef.current.value = '';
+            };
+
+            // 判断当前是否为 TagElementTransfer 模式
+            const isTagElementTransfer = selectedStyle && selectedStyle.Type === 'TagElementTransfer';
+
+            const handleRemix = async (asset) => {
+                setSelectedAsset(null);
+                setIsAnalyzing(true);
+                try {
+                    const imgRes = await fetch(asset.image_path);
+                    const blob = await imgRes.blob();
+                    const file = new File([blob], asset.image_path.split('/').pop(), { type: blob.type });
+                    setPrimaryImage(file);
+
+                    const formData = new FormData();
+                    formData.append('image', file);
+                    const analyzeRes = await axios.post('/api/analyze-prompt', formData);
+                    setInputValue(analyzeRes.data.prompt);
+
+                    if (inputRef.current) inputRef.current.focus();
+                } catch (error) {
+                    console.error("Remix failed:", error);
+                    let errorMsg = error.message;
+                    if (error.response?.data?.detail) {
+                        if (typeof error.response.data.detail === 'string') {
+                            errorMsg = error.response.data.detail;
+                        } else if (Array.isArray(error.response.data.detail)) {
+                            errorMsg = error.response.data.detail.map(d => `${d.loc.join('.')}: ${d.msg}`).join(', ');
+                        } else {
+                            errorMsg = JSON.stringify(error.response.data.detail);
+                        }
+                    }
+                    alert("提示词提取失败: " + errorMsg);
+                } finally {
+                    setIsAnalyzing(false);
+                }
+            };
+
+            const handleGenerate = async () => {
+                if (!inputValue && !primaryImage && !secondaryImage) return;
+                setIsGenerating(true);
+                try {
+                    const formData = new FormData();
+                    formData.append('prompt', inputValue);
+
+                    let modelType = 'gemini';
+                    if (selectedStyle && selectedStyle.modle) {
+                        modelType = selectedStyle.modle;
+                    }
+                    formData.append('model_type', modelType);
+
+                    if (selectedStyle) {
+                        formData.append('preinstall_id', selectedStyle.id);
+                    }
+
+                    // Append Aspect Ratio
+                    let finalAR = null;
+                    if (aspectRatio === 'Custom') {
+                        finalAR = `${customArW}:${customArH}`;
+                    } else if (aspectRatio !== 'Original') {
+                        finalAR = aspectRatio;
+                    }
+                    if (finalAR) {
+                        formData.append('aspect_ratio', finalAR);
+                    }
+
+                    // 图片1: 主图 → image 字段
+                    if (primaryImage) {
+                        formData.append('image', primaryImage);
+                    } else {
+                        // 无主图时生成白色画布占位
+                        const canvas = document.createElement('canvas');
+                        canvas.width = 512; canvas.height = 512;
+                        const ctx = canvas.getContext('2d');
+                        ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, 512, 512);
+                        const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+                        formData.append('image', blob, "empty_canvas.png");
+                    }
+
+                    // 图片2: 参考图 → image2 字段
+                    if (secondaryImage) {
+                        formData.append('image2', secondaryImage);
+                    }
+
+                    const res = await axios.post('/api/generate', formData);
+                    if (res.data && res.data.url) {
+                        window.location.href = `/editor?image=${encodeURIComponent(res.data.url)}`;
+                    }
+                } catch (error) {
+                    console.error("Generation failed:", error);
+                    alert("生成失败: " + (error.response?.data?.detail || error.message));
+                } finally {
+                    setIsGenerating(false);
+                }
+            };
+
+            // --- Sub-components ---
+            const TagMatrix = ({ tags }) => {
+                if (!tags || tags.length === 0) return null;
+
+                return (
+                    <div className="bg-white rounded-xl border border-stone-200 p-5 mb-8 shadow-sm">
+                        <div className="flex items-center justify-between mb-4">
+                            <h4 className="text-sm font-bold text-stone-700 flex items-center gap-2"><Filter size={16} className="text-orange-500" /> 精确筛选</h4>
+                            {(selectedTags.length > 0 || selectedStyle) && (
+                                <button onClick={clearFilter} className="text-xs text-stone-400 hover:text-red-500 flex items-center gap-1"><X size={12} /> 清除全部</button>
+                            )}
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                            {tags.map(tag => (
+                                <button key={tag} onClick={() => toggleTag(tag)}
+                                    className={`px-3 py-1 text-xs font-medium rounded-full transition-all border ${selectedTags.includes(tag) ? 'bg-stone-800 text-white border-stone-800' : 'bg-white text-stone-500 border-stone-200 hover:border-orange-300 hover:text-orange-600'}`}>
+                                    {tag}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                );
+            };
+
+            if (isLoading) {
+                return (
+                    <div className="h-screen w-full flex items-center justify-center bg-[#F8F5F2] text-stone-400">
+                        <svg className="animate-spin h-10 w-10" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="min-h-screen font-sans text-stone-800 selection:bg-orange-200">
+                    {/* Top Hero */}
+                    <div className="relative w-full bg-white pb-8 shadow-sm border-b border-stone-100">
+                        <div className="absolute inset-0 z-0 pointer-events-none opacity-30 overflow-hidden">
+                            <div className="absolute -top-[20%] -left-[10%] w-[70%] h-[150%] bg-gradient-to-r from-orange-100 via-amber-50 to-yellow-50 blur-[120px] rounded-full mix-blend-multiply" />
+                            <div className="absolute top-[10%] -right-[10%] w-[60%] h-[100%] bg-gradient-to-l from-stone-200 via-orange-50 to-red-50 blur-[100px] rounded-full mix-blend-multiply" />
+                        </div>
+
+                        <header className="relative z-10 flex items-center justify-between px-6 py-4">
+                            <div className="flex items-center gap-8">
+                                <h1 className="text-2xl font-bold tracking-tight text-stone-900 flex items-center gap-2">
+                                    <Box className="text-orange-600" fill="currentColor" fillOpacity={0.2} />
+                                    Wood<span className="text-orange-600">AI</span> Studio
+                                </h1>
+                                <nav className="hidden md:flex gap-6 text-sm font-medium text-stone-600">
+                                    <span className="hover:text-orange-600 cursor-pointer transition-colors px-2 py-1">设计中心</span>
+                                    <span className="hover:text-orange-600 cursor-pointer transition-colors px-2 py-1">材质库</span>
+                                </nav>
+                            </div>
+                            <div className="flex items-center gap-3">
+                                <div className="px-3 py-1 bg-orange-100 text-orange-700 text-xs font-bold rounded-full flex items-center gap-1">
+                                    <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span> 在线
+                                </div>
+                                <div className="w-9 h-9 rounded-full bg-stone-800 text-white flex items-center justify-center text-sm font-bold shadow-md">MK</div>
+                            </div>
+                        </header>
+
+                        <main className="relative z-10 max-w-5xl mx-auto mt-6 px-4 flex flex-col items-center w-full">
+                            {/* Tabs */}
+                            <div className="flex items-center justify-center gap-4 mb-8 w-full max-w-2xl">
+                                {CATEGORIES.map((cat) => {
+                                    const CatIcon = cat.icon;
+                                    const isActive = activeTab === cat.id;
+                                    return (
+                                        <button key={cat.id} onClick={() => handleTabClick(cat.id)}
+                                            className={`flex-1 flex items-center justify-center gap-3 p-3 rounded-xl transition-all duration-300 border-2 group outline-none ${isActive ? 'bg-stone-900 text-white shadow-lg border-stone-900' : 'bg-white text-stone-500 hover:text-orange-600 hover:border-orange-200 border-transparent shadow-sm'}`}>
+                                            <CatIcon size={20} strokeWidth={isActive ? 2 : 1.5} />
+                                            <span className={`text-base font-bold ${isActive ? 'text-white' : 'text-stone-700'}`}>{cat.label}</span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+
+                            {/* Magic Omni-box */}
+                            <div className="relative w-full max-w-3xl transition-all duration-300 z-20 mb-10">
+                                <div className="flex flex-wrap items-center gap-2 mb-3 px-1 animate-fade-in">
+                                    <div className="flex items-center gap-1.5 bg-white/80 backdrop-blur-sm text-stone-700 px-3 py-1.5 rounded-lg text-sm font-bold border border-stone-200 shadow-sm">
+                                        <IconComponent size={14} className="text-orange-600" />
+                                        {currentContext.tag}
+                                    </div>
+                                    {selectedStyle && (
+                                        <div className="flex items-center gap-1.5 bg-indigo-50 text-indigo-700 px-3 py-1.5 rounded-lg text-sm font-bold border border-indigo-100 shadow-sm animate-fade-in">
+                                            <Palette size={14} className="text-indigo-600" />
+                                            画风: {selectedStyle.name}
+                                            <button onClick={(e) => { e.stopPropagation(); setSelectedStyle(null); }} className="ml-1 hover:bg-indigo-100 rounded-full p-0.5 transition-colors"><X size={12} /></button>
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className={`flex flex-col w-full bg-white rounded-2xl overflow-hidden ${isFocused ? 'shadow-[0_12px_40px_-12px_rgba(234,88,12,0.2)] ring-2 ring-orange-100 border-transparent' : 'shadow-[0_8px_30px_-8px_rgba(0,0,0,0.08)] border border-stone-100'}`}>
+                                    {/* 主输入区: 左侧文本 + 右侧图片 */}
+                                    <div className="flex">
+                                        {/* 文本输入区 */}
+                                        <div className="flex-1 p-3">
+                                            <textarea ref={inputRef} value={inputValue} onChange={(e) => setInputValue(e.target.value)} onFocus={() => setIsFocused(true)} onBlur={() => setIsFocused(false)}
+                                                placeholder={currentContext.placeholder}
+                                                className="w-full h-full bg-transparent border-none outline-none text-base text-stone-800 placeholder:text-stone-400 min-h-[140px] resize-none" rows={4} />
+                                        </div>
+
+                                        {/* 右侧图片上传 */}
+                                        <div className="flex flex-col gap-2 p-2 border-l border-stone-100 bg-stone-50/30">
+                                            <input type="file" ref={primaryFileInputRef} className="hidden" accept="image/*" onChange={handlePrimaryImageUpload} />
+                                            <input type="file" ref={secondaryFileInputRef} className="hidden" accept="image/*" onChange={handleSecondaryImageUpload} />
+
+                                            {/* 图片 1: 主图/底图 */}
+                                            <div
+                                                onClick={() => !isTagElementTransfer && primaryFileInputRef.current.click()}
+                                                className={`relative w-[100px] h-[68px] rounded-lg border-2 border-dashed flex flex-col items-center justify-center gap-1 cursor-pointer transition-all duration-200 group overflow-hidden ${isTagElementTransfer
+                                                    ? 'border-amber-300 bg-amber-50/50 cursor-default'
+                                                    : primaryImage
+                                                        ? 'border-transparent bg-stone-100'
+                                                        : 'border-stone-200 hover:border-orange-300 hover:bg-orange-50/40'
+                                                    }`}
+                                            >
+                                                {isTagElementTransfer ? (
+                                                    <>
+                                                        <Layers size={16} className="text-amber-500" />
+                                                        <span className="text-[9px] font-medium text-amber-600 leading-tight text-center">模板填充</span>
+                                                    </>
+                                                ) : primaryImage ? (
+                                                    <>
+                                                        <img src={URL.createObjectURL(primaryImage)} className="absolute inset-0 w-full h-full object-cover" />
+                                                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors" />
+                                                        <button onClick={removePrimaryImage} className="absolute top-1 right-1 z-10 bg-red-500 text-white rounded-full p-0.5 shadow-md opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600"><X size={10} /></button>
+                                                        <span className="absolute bottom-1 left-1 z-10 text-[8px] font-bold text-white bg-black/50 backdrop-blur-sm px-1.5 py-0.5 rounded-full">主图</span>
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <Upload size={16} className="text-stone-300 group-hover:text-orange-400 transition-colors" />
+                                                        <span className="text-[9px] font-medium text-stone-400 group-hover:text-stone-600">主图 (1)</span>
+                                                    </>
+                                                )}
+                                            </div>
+
+                                            {/* 图片 2: 参考图 */}
+                                            <div
+                                                onClick={() => secondaryFileInputRef.current.click()}
+                                                className={`relative w-[100px] h-[68px] rounded-lg border-2 border-dashed flex flex-col items-center justify-center gap-1 cursor-pointer transition-all duration-200 group overflow-hidden ${secondaryImage
+                                                    ? 'border-transparent bg-stone-100'
+                                                    : 'border-stone-200 hover:border-orange-300 hover:bg-orange-50/40'
+                                                    }`}
+                                            >
+                                                {secondaryImage ? (
+                                                    <>
+                                                        <img src={URL.createObjectURL(secondaryImage)} className="absolute inset-0 w-full h-full object-cover" />
+                                                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors" />
+                                                        <button onClick={removeSecondaryImage} className="absolute top-1 right-1 z-10 bg-red-500 text-white rounded-full p-0.5 shadow-md opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600"><X size={10} /></button>
+                                                        <span className="absolute bottom-1 left-1 z-10 text-[8px] font-bold text-white bg-black/50 backdrop-blur-sm px-1.5 py-0.5 rounded-full">参考图</span>
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <Upload size={16} className="text-stone-300 group-hover:text-orange-400 transition-colors" />
+                                                        <span className="text-[9px] font-medium text-stone-400 group-hover:text-stone-600">参考图 (2)</span>
+                                                    </>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* 底部工具栏 */}
+                                    <div className="flex items-center justify-between px-3 py-2 border-t border-stone-100 bg-stone-50/50">
+                                        <div className="flex gap-2 items-center">
+                                            {/* Aspect Ratio Selector */}
+                                            <div className="flex items-center gap-2">
+                                                <select
+                                                    value={aspectRatio}
+                                                    onChange={(e) => setAspectRatio(e.target.value)}
+                                                    className="bg-transparent text-xs font-bold text-stone-600 outline-none cursor-pointer hover:text-orange-600"
+                                                >
+                                                    {ASPECT_RATIOS.map(ar => <option key={ar} value={ar}>{ar === 'Original' ? '原图比例' : ar}</option>)}
+                                                </select>
+
+                                                {aspectRatio === 'Custom' && (
+                                                    <div className="flex items-center gap-1">
+                                                        <input type="number" value={customArW} onChange={(e) => setCustomArW(e.target.value)}
+                                                            className="w-8 bg-white border border-stone-200 rounded text-xs text-center p-0.5 focus:border-orange-300 outline-none" />
+                                                        <span className="text-stone-400">:</span>
+                                                        <input type="number" value={customArH} onChange={(e) => setCustomArH(e.target.value)}
+                                                            className="w-8 bg-white border border-stone-200 rounded text-xs text-center p-0.5 focus:border-orange-300 outline-none" />
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+                                        <button onClick={handleGenerate} disabled={isGenerating || (!inputValue && !primaryImage && !secondaryImage)} className={`h-9 px-5 rounded-lg flex items-center gap-2 font-bold text-white transition-all duration-300 shadow-md text-sm ${inputValue || primaryImage || secondaryImage ? 'bg-stone-900 hover:bg-orange-600 hover:shadow-orange-200' : 'bg-stone-300 cursor-not-allowed'}`}>
+                                            {isGenerating ? <><div className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full"></div>生成中</> : <><Zap size={16} className="animate-pulse fill-white/20" /><span>生成</span></>}
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Style Explorer (Collapsible) */}
+                            <div className="w-full max-w-5xl mb-8 animate-fade-in-up">
+                                <div onClick={() => setIsStylePanelOpen(!isStylePanelOpen)} className={`flex items-center justify-between p-4 bg-white border border-stone-200 shadow-sm cursor-pointer transition-all hover:bg-stone-50 ${isStylePanelOpen ? 'rounded-t-xl border-b-0' : 'rounded-xl'}`}>
+                                    <div className="flex items-center gap-3">
+                                        <div className="bg-orange-50 p-1.5 rounded-lg"><Palette size={18} className="text-orange-600" /></div>
+                                        <h3 className="text-base font-bold text-stone-800">选择风格</h3>
+                                        {!isStylePanelOpen && selectedStyle && (
+                                            <span className="flex items-center gap-1.5 text-xs bg-stone-100 text-stone-700 px-3 py-1 rounded-full border border-stone-200 ml-2 animate-fade-in">
+                                                <span className="w-2 h-2 rounded-full bg-orange-500"></span>
+                                                {selectedStyle.name}
+                                            </span>
+                                        )}
+                                    </div>
+                                    <button className="text-stone-400 hover:text-stone-600 transition-colors">{isStylePanelOpen ? <ChevronUp size={20} /> : <ChevronDown size={20} />}</button>
+                                </div>
+
+                                {isStylePanelOpen && (
+                                    <div className="bg-white rounded-b-xl border border-stone-200 border-t-0 p-6 shadow-sm animate-fade-in">
+                                        <div className="relative w-full mb-6">
+                                            <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
+                                            <input type="text" placeholder="搜索风格 (如: 线稿, 赛博朋克)..." value={styleSearch} onChange={(e) => setStyleSearch(e.target.value)}
+                                                className="w-full bg-stone-50 border border-stone-200 rounded-lg py-2.5 pl-10 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-orange-100 focus:border-orange-300 transition-all" />
+                                        </div>
+
+                                        <div className="flex items-center gap-4 overflow-x-auto pb-2 mb-6 scrollbar-hide border-b border-stone-100">
+                                            {styleTabs.map(tab => (
+                                                <button key={tab} onClick={() => setSelectedStyleTab(tab)}
+                                                    className={`whitespace-nowrap text-sm font-medium pb-2 border-b-2 transition-colors px-1 ${selectedStyleTab === tab ? 'text-stone-900 border-stone-900' : 'text-stone-500 border-transparent hover:text-stone-800'}`}>
+                                                    {tab}
+                                                </button>
+                                            ))}
+                                        </div>
+                                        {/* Styles Row */}
+                                        <div className="flex gap-4 overflow-x-auto pb-6 mb-2 custom-scrollbar snap-x select-none pr-4">
+                                            {visibleStyles.length > 0 ? (
+                                                visibleStyles.map((item) => {
+                                                    const isSelected = selectedStyle && selectedStyle.id === item.id;
+                                                    return (
+                                                        <div key={item.id}
+                                                            onClick={() => setSelectedStyle(isSelected ? null : item)}
+                                                            className={`flex-shrink-0 w-44 snap-start group cursor-pointer animate-fade-in`}>
+                                                            <div className={`relative aspect-square rounded-xl overflow-hidden shadow-sm transition-all duration-300 ${isSelected ? 'ring-4 ring-orange-500 ring-offset-2 scale-[0.98]' : 'hover:scale-[1.02] hover:shadow-md'}`}>
+                                                                <img src={item.target_image} className="w-full h-full object-cover" loading="lazy" />
+                                                                <div className={`absolute inset-0 bg-black/0 group-hover:bg-black/5 transition-colors z-10 ${isSelected ? 'bg-orange-500/10' : ''}`} />
+                                                                {isSelected && (
+                                                                    <div className="absolute top-2 right-2 z-20 bg-orange-500 text-white rounded-full p-1 shadow-lg">
+                                                                        <IconBase size={12}><polyline points="20 6 9 17 4 12" /></IconBase>
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                            <div className="mt-2 text-center text-stone-600">
+                                                                <p className={`text-xs font-bold truncate px-1 transition-colors ${isSelected ? 'text-orange-600' : 'group-hover:text-stone-900 font-medium'}`}>{item.name}</p>
+                                                            </div>
+                                                        </div>
+                                                    );
+                                                })
+                                            ) : (
+                                                <div className="w-full flex flex-col items-center justify-center py-12 text-stone-400">
+                                                    <Palette size={40} className="mb-2 opacity-20" />
+                                                    <p className="text-sm">暂无匹配画风</p>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        </main>
+                    </div>
+
+                    {/* Bottom Content */}
+                    <section className="max-w-7xl mx-auto px-6 py-12 flex flex-col md:flex-row gap-8 items-start">
+                        <div className="w-full md:w-80 md:sticky md:top-8 shrink-0">
+                            <TagMatrix tags={dbTags} />
+                            <div className="bg-orange-50 rounded-xl p-5 border border-orange-100 mt-6">
+                                <h4 className="text-sm font-bold text-orange-800 mb-2">💡 工艺提示</h4>
+                                <p className="text-xs text-orange-700/80 leading-relaxed">
+                                    {activeTab === 'cnc' ? '浮雕生成建议使用高对比度图像。深浮雕适合硬木（如黑胡桃），浅浮雕适合软木。' : '激光雕刻矢量图请确保线条闭合。蚀刻模式下，灰度值将转换为激光功率变化。'}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="flex-1 w-full">
+                            <div className="flex items-center justify-between mb-6">
+                                <div className="flex flex-col">
+                                    <h3 className="text-xl font-bold text-stone-800 flex items-center gap-2">
+                                        {currentContext.label} 模板库
+                                        {selectedTags.length > 0 && <span className="text-sm font-normal text-stone-400 ml-2">({filteredTemplates.length})</span>}
+                                    </h3>
+                                    <span className="text-xs text-stone-500 mt-1 font-medium tracking-wide uppercase">{currentContext.desc}</span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <button className="p-2 hover:bg-stone-100 rounded-lg text-stone-600 transition-colors"><Settings size={18} /></button>
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                                <div onClick={() => { setInputValue(''); setPrimaryImage(null); setSecondaryImage(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                                    className="group cursor-pointer flex flex-col h-full">
+                                    <div className="flex-1 min-h-[240px] rounded-xl bg-stone-100 border-2 border-dashed border-stone-300 hover:border-orange-400 flex flex-col items-center justify-center gap-4 text-stone-500 hover:text-orange-600 hover:bg-orange-50/50 transition-all relative overflow-hidden">
+                                        <div className="w-14 h-14 rounded-full bg-white shadow-sm flex items-center justify-center z-10 group-hover:scale-110 group-hover:shadow-md transition-all duration-300">
+                                            <IconComponent size={28} />
+                                        </div>
+                                        <span className="font-bold z-10 text-lg">新建空白项目</span>
+                                    </div>
+                                    <div className="mt-3 px-1">
+                                        <p className="text-sm font-bold text-stone-900">自定义参数</p>
+                                        <p className="text-xs text-stone-500 mt-0.5">从零开始设计</p>
+                                    </div>
+                                </div>
+
+                                {filteredTemplates.length > 0 ? (
+                                    filteredTemplates.map((item) => (
+                                        <div key={item.id} className="group cursor-pointer flex flex-col animate-fade-in" onClick={() => setSelectedAsset(item)}>
+                                            <div className="relative flex-1 min-h-[240px] rounded-xl overflow-hidden shadow-sm group-hover:shadow-lg transition-all duration-300 transform group-hover:-translate-y-1 bg-stone-200">
+                                                <img src={item.image_path} className="w-full h-full object-cover absolute inset-0" loading="lazy" />
+                                                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/5 transition-colors z-10" />
+                                                <div className="absolute top-3 right-3 z-20 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                    <div className="w-8 h-8 rounded-full bg-white shadow-md flex items-center justify-center hover:bg-stone-50"><MoreHorizontal size={16} className="text-stone-600" /></div>
+                                                </div>
+                                                <div className="absolute bottom-3 left-3 right-3 z-10 flex flex-wrap gap-1">
+                                                    {item.tags && item.tags.split(',').slice(0, 2).map((tag, idx) => (
+                                                        <span key={idx} className="bg-white/90 backdrop-blur-sm px-2 py-1 rounded text-[10px] font-bold text-stone-700 shadow-sm border border-stone-100">{tag}</span>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                            <div className="mt-3 px-1">
+                                                <p className="text-sm font-bold text-stone-900 truncate">{item.title}</p>
+                                                <div className="flex items-center gap-2 mt-1">
+                                                    <span className="text-[10px] font-bold px-1.5 py-0.5 bg-stone-200 text-stone-600 rounded uppercase tracking-wider">TEMPLATE</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ))
+                                ) : (
+                                    <div className="col-span-1 sm:col-span-2 flex flex-col items-center justify-center p-12 border-2 border-dashed border-stone-200 rounded-xl text-stone-400 bg-stone-50/50">
+                                        <Filter size={48} className="mb-4 opacity-20" />
+                                        <p className="font-medium">无符合条件的模板</p>
+                                        <button onClick={clearFilter} className="mt-2 text-sm font-bold text-orange-600 hover:underline">清除筛选条件</button>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </section>
+
+                    {/* Asset Modal */}
+                    {selectedAsset && (
+                        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6">
+                            <div className="absolute inset-0 bg-stone-900/60 backdrop-blur-sm transition-opacity" onClick={() => setSelectedAsset(null)}></div>
+                            <div className="relative w-full max-w-5xl bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col md:flex-row max-h-[90vh] animate-fade-in-up">
+                                <button onClick={() => setSelectedAsset(null)} className="absolute top-4 right-4 z-20 p-2 bg-white/50 hover:bg-white text-stone-600 hover:text-stone-900 rounded-full transition-colors backdrop-blur-sm"><X size={24} /></button>
+
+                                <div className="w-full md:w-[55%] bg-stone-100 relative flex items-center justify-center p-8 md:p-12 overflow-hidden group">
+                                    <div className="absolute top-[10%] left-1/2 -translate-x-1/2 z-30 animate-bounce-slight">
+                                        <button onClick={() => handleRemix(selectedAsset)} className="flex items-center gap-2 bg-white px-5 py-2.5 rounded-full shadow-[0_8px_30px_rgb(0,0,0,0.12)] text-sm font-bold text-stone-800 hover:text-orange-600 hover:shadow-lg hover:scale-105 transition-all border border-stone-100 whitespace-nowrap">
+                                            <Stars size={16} className="text-red-500 fill-red-500" /><span>对此图片进行二创</span>
+                                        </button>
+                                        <div className="w-3 h-3 bg-white rotate-45 absolute left-1/2 -translate-x-1/2 -bottom-1.5 shadow-sm border-r border-b border-stone-100"></div>
+                                    </div>
+                                    <div className="w-full aspect-square max-w-md rounded-2xl shadow-inner flex items-center justify-center relative overflow-hidden ring-1 ring-stone-200">
+                                        <img src={selectedAsset.image_path} className="w-full h-full object-contain" />
+                                    </div>
+                                </div>
+
+                                <div className="w-full md:w-[45%] flex flex-col h-full bg-white">
+                                    <div className="p-8 flex-1 overflow-y-auto">
+                                        <div className="flex items-start justify-between mb-4">
+                                            <div>
+                                                <div className="flex items-center gap-2 mb-2">
+                                                    <span className="bg-stone-100 text-stone-600 text-[10px] font-bold px-2 py-1 rounded uppercase tracking-wide">{selectedAsset.category.toUpperCase()}</span>
+                                                </div>
+                                                <h2 className="text-3xl font-bold text-stone-900 mb-2 leading-tight">{selectedAsset.title}</h2>
+                                                <p className="text-stone-500 text-sm">Created by WoodAI</p>
+                                            </div>
+                                        </div>
+                                        <div className="space-y-6">
+                                            <div>
+                                                <h4 className="text-xs font-bold text-stone-400 uppercase tracking-wider mb-3">包含标签</h4>
+                                                <div className="flex flex-wrap gap-2">
+                                                    {selectedAsset.tags && selectedAsset.tags.split(',').map(tag => (
+                                                        <span key={tag} className="px-3 py-1.5 bg-stone-50 border border-stone-100 rounded-lg text-sm text-stone-600 font-medium">{tag}</span>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                            <div className="p-4 bg-orange-50/50 rounded-xl border border-orange-100">
+                                                <h4 className="text-sm font-bold text-orange-800 mb-2 flex items-center gap-2"><Zap size={16} /> 参数预览</h4>
+                                                <div className="grid grid-cols-2 gap-4 text-sm">
+                                                    <div><span className="text-stone-400 block text-xs">深度/层数</span><span className="font-medium text-stone-700">20mm / 4层</span></div>
+                                                    <div><span className="text-stone-400 block text-xs">推荐材质</span><span className="font-medium text-stone-700">黑胡桃 / 椴木</span></div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div className="p-6 border-t border-stone-100 bg-stone-50/50 flex gap-3">
+                                        <button className="flex-1 py-3 px-4 bg-white border border-stone-200 text-stone-700 font-bold rounded-xl hover:bg-stone-50 transition-colors shadow-sm">收藏模板</button>
+                                        <button className="flex-[2] py-3 px-4 bg-stone-900 text-white font-bold rounded-xl hover:bg-stone-800 transition-colors shadow-md flex items-center justify-center gap-2"><Upload size={18} /> 使用此模板</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* 全屏分析加载遮罩 */}
+                    {isAnalyzing && (
+                        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-stone-900/50 backdrop-blur-sm">
+                            <div className="bg-white rounded-2xl p-8 shadow-2xl flex flex-col items-center gap-4 max-w-xs animate-fade-in">
+                                <div className="relative">
+                                    <div className="w-14 h-14 border-4 border-stone-200 border-t-orange-500 rounded-full animate-spin"></div>
+                                    <Stars size={20} className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-orange-500" />
+                                </div>
+                                <div className="text-center">
+                                    <p className="text-base font-bold text-stone-800">正在分析图片</p>
+                                    <p className="text-sm text-stone-500 mt-1">提取提示词中，请稍候...</p>
+                                </div>
+                                <div className="flex gap-1">
+                                    <div className="w-2 h-2 bg-orange-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                                    <div className="w-2 h-2 bg-orange-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+                                    <div className="w-2 h-2 bg-orange-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* FAB */}
+                    <div className="fixed bottom-8 right-8 z-50">
+                        <button className="flex items-center gap-3 pl-4 pr-2 py-3 bg-stone-900 text-white rounded-full shadow-2xl hover:bg-orange-600 transition-all hover:scale-105 group border border-stone-700">
+                            <div className="relative"><Wand2 size={20} className="text-orange-300 fill-orange-300 animate-pulse" /></div>
+                            <span className="font-bold text-sm">工艺助手</span>
+                            <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center group-hover:bg-white/30 transition-colors"><ChevronRight size={16} /></div>
+                        </button>
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Creative Studio</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React & ReactDOM -->
+    <script src="/static/libs/react.development.js"></script>
+    <script src="/static/libs/react-dom.development.js"></script>
+    <!-- Babel for JSX -->
+    <script src="/static/libs/babel.min.js"></script>
+    <!-- Axios -->
+    <script src="/static/libs/axios.min.js"></script>
+    
+    <style>
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        /* Custom Select Styles */
+        .custom-select {
+            appearance: none;
+            background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+            background-repeat: no-repeat;
+            background-position: right 0.5rem center;
+            background-size: 1em;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans">
+    <div id="root" class="h-screen w-full flex items-center justify-center text-gray-500">
+        <!-- Initial Loading State -->
+        <div class="flex flex-col items-center gap-3">
+            <svg class="animate-spin h-8 w-8 text-indigo-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            <span>Loading Application...</span>
+        </div>
+    </div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useMemo } = React;
+
+        // --- SVG Icons ---
+        const Icons = {
+            Upload: ({ size=24, className="" }) => <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>,
+            Wrench: ({ size=24, className="" }) => <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>,
+            LayoutGrid: ({ size=24, className="" }) => <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>,
+            Scissors: ({ size=24, className="" }) => <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>,
+            Sparkles: ({ size=24, className="" }) => <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/><path d="M5 3v4"/><path d="M9 5H1"/><path d="M19 14v4"/><path d="M21 16h-4"/></svg>,
+            Camera: ({ size=24, className="" }) => <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>,
+            Palette: ({ size=24, className="" }) => <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.01 17.461 2 12 2z"/></svg>,
+            Cpu: ({ size=24, className="" }) => <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3"/><path d="M15 1v3"/><path d="M9 20v3"/><path d="M15 20v3"/><path d="M20 9h3"/><path d="M20 14h3"/><path d="M1 9h3"/><path d="M1 14h3"/></svg>,
+            PenTool: ({ size=24, className="" }) => <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m12 19 7-7 3 3-7 7-3-3z"/><path d="m18 13-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="m2 2 7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>,
+            Box: ({ size=24, className="" }) => <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>,
+            FileCode: ({ size=24, className="" }) => <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>,
+            Eraser: ({ size=24, className="" }) => <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>,
+            Maximize: ({ size=24, className="" }) => <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>,
+            Hash: ({ size=24, className="" }) => <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></svg>,
+            X: ({ size=24, className="" }) => <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>,
+        };
+
+        function App() {
+            // SACC State (Removed)
+            const [fullPrompt, setFullPrompt] = useState("");
+            const [useNegativePrompt, setUseNegativePrompt] = useState(false);
+            const [preinstalls, setPreinstalls] = useState([]);
+            const [selectedPreinstall, setSelectedPreinstall] = useState(null);
+
+            // Seed State
+            const [seedEnabled, setSeedEnabled] = useState(false);
+            const [seedMode, setSeedMode] = useState('random'); // random, fixed, custom
+            const [customSeed, setCustomSeed] = useState(0);
+            const [lastUsedSeed, setLastUsedSeed] = useState(null);
+
+            // Model State
+            const [modelType, setModelType] = useState('qwen'); // qwen, gemini
+            
+            // UI State
+            const [sidebarTab, setSidebarTab] = useState('tool'); 
+            const [currentImage, setCurrentImage] = useState(null); 
+            const [isGenerating, setIsGenerating] = useState(false);
+            const [history, setHistory] = useState([]);
+            const [appReady, setAppReady] = useState(false);
+            
+            // Reference Images State
+            const [refImage2, setRefImage2] = useState(null);
+            const [refFile2, setRefFile2] = useState(null);
+
+            // Metadata State
+            const [taskType, setTaskType] = useState("");
+            const [metadataJSON, setMetadataJSON] = useState("");
+            const [syncMetadata, setSyncMetadata] = useState(true);
+
+            // Update Metadata Effect
+            useEffect(() => {
+                if (!syncMetadata) return;
+
+                const baseMetadata = {
+                    model: modelType,
+                    prompt: fullPrompt,
+                    Type: taskType
+                };
+
+                if (modelType === 'qwen') {
+                    baseMetadata.negative_prompt = useNegativePrompt;
+                    baseMetadata.num_inference_steps = 30; 
+                    baseMetadata.guidance_scale = 7.5; 
+                }
+
+                setMetadataJSON(JSON.stringify(baseMetadata, null, 4));
+            }, [modelType, fullPrompt, useNegativePrompt, taskType, syncMetadata]);
+
+            // Zoom & Pan State
+            const [transform, setTransform] = useState({ scale: 1, x: 0, y: 0 });
+            const [isDragging, setIsDragging] = useState(false);
+            const dragStartRef = useRef({ x: 0, y: 0 });
+
+            // Reset transform when image changes
+            useEffect(() => {
+                setTransform({ scale: 1, x: 0, y: 0 });
+            }, [currentImage]);
+
+            const handleWheel = (e) => {
+                // e.preventDefault(); 
+                
+                const zoomIntensity = 0.001;
+                const newScale = Math.min(Math.max(0.1, transform.scale + e.deltaY * -zoomIntensity), 10); // Allow wider zoom range
+                
+                // No bounds check for free canvas movement
+                // Just update scale
+                setTransform(prev => ({ ...prev, scale: newScale }));
+            };
+
+            const handleMouseDown = (e) => {
+                // Allow dragging even without image, just dragging the container space conceptually
+                // if (!currentImage) return; 
+                e.preventDefault();
+                setIsDragging(true);
+                dragStartRef.current = { 
+                    x: e.clientX - transform.x, 
+                    y: e.clientY - transform.y 
+                };
+            };
+
+            const containerRef = useRef(null);
+
+            const handleMouseMove = (e) => {
+                if (!isDragging || !containerRef.current) return;
+                e.preventDefault();
+                
+                const rawX = e.clientX - dragStartRef.current.x;
+                const rawY = e.clientY - dragStartRef.current.y;
+
+                // Absolute Boundary Logic
+                // We want to ensure that the image card (512x512) never completely leaves the view container.
+                // transform.x/y is the offset from the CENTER of the container.
+                
+                const containerRect = containerRef.current.getBoundingClientRect();
+                const containerWidth = containerRect.width;
+                const containerHeight = containerRect.height;
+                
+                // Card dimensions (scaled)
+                const cardSize = 512 * transform.scale;
+                
+                // Calculate the maximum allowed offset.
+                // We want at least some overlap. Let's say we require at least 50px of the card to be visible.
+                const minVisible = 50;
+                
+                // The center of the card is at (containerWidth/2 + x, containerHeight/2 + y)
+                // The left edge is centerX - cardSize/2
+                // The right edge is centerX + cardSize/2
+                
+                // Constraint 1: Right edge of card > Left edge of container + minVisible
+                // (containerWidth/2 + x) + cardSize/2 > 0 + minVisible
+                // x > minVisible - cardSize/2 - containerWidth/2
+                const minX = minVisible - cardSize/2 - containerWidth/2;
+                
+                // Constraint 2: Left edge of card < Right edge of container - minVisible
+                // (containerWidth/2 + x) - cardSize/2 < containerWidth - minVisible
+                // x < containerWidth - minVisible + cardSize/2 - containerWidth/2
+                const maxX = (containerWidth/2) - minVisible + cardSize/2;
+                
+                // Same logic for Y
+                const minY = minVisible - cardSize/2 - containerHeight/2;
+                const maxY = (containerHeight/2) - minVisible + cardSize/2;
+
+                const newX = Math.min(Math.max(rawX, minX), maxX);
+                const newY = Math.min(Math.max(rawY, minY), maxY);
+
+                setTransform(prev => ({ ...prev, x: newX, y: newY }));
+            };
+
+            const handleMouseUp = () => setIsDragging(false);
+
+            useEffect(() => {
+                const init = async () => {
+                    try {
+                        await axios.post('/api/reset');
+                        const [histRes, preRes] = await Promise.all([
+                            axios.get('/api/history'),
+                            axios.get('/api/preinstalls')
+                        ]);
+                        setHistory(histRes.data);
+                        setPreinstalls(preRes.data);
+                        setAppReady(true);
+                    } catch (e) {
+                        console.error("Init failed", e);
+                        setAppReady(true);
+                    }
+                };
+                init();
+            }, []);
+
+            // Auto-assemble removed to allow free input
+            // useEffect(() => {
+            //     if (!appReady) return;
+            //     const assemble = async () => {
+            //         try {
+            //             const res = await axios.post('/api/assemble-prompt', promptParams);
+            //             setFullPrompt(res.data.prompt);
+            //         } catch (e) { console.error(e); }
+            //     };
+            //     // Debounce slightly
+            //     const timer = setTimeout(assemble, 100);
+            //     return () => clearTimeout(timer);
+            // }, [promptParams, appReady]);
+
+            const handlePreinstallClick = (preinstall) => {
+                setSelectedPreinstall(preinstall.id);
+            };
+
+            const handleImageUpload = async (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const formData = new FormData();
+                formData.append('image', file);
+                try {
+                    const res = await axios.post('/api/upload', formData);
+                    setCurrentImage(res.data.url);
+                    setHistory(prev => [
+                         { id: res.data.id, generated_image_url: res.data.url, prompt: "Original Upload" },
+                         ...prev
+                    ]);
+                } catch (error) { alert("Upload failed"); }
+            };
+
+            const handleRef2Upload = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                setRefFile2(file);
+                setRefImage2(URL.createObjectURL(file));
+            };
+            const removeRef2 = () => {
+                setRefFile2(null);
+                setRefImage2(null);
+            };
+
+            const handleGenerate = async () => {
+                if (!currentImage) { alert("Please upload an image first!"); return; }
+                setIsGenerating(true);
+                
+                try {
+                    const imageResponse = await fetch(currentImage);
+                    const imageBlob = await imageResponse.blob();
+                    
+                    const formData = new FormData();
+                    formData.append('image', imageBlob, "current_image.png");
+                    // Add the assembled/edited prompt
+                    formData.append('prompt', fullPrompt);
+                    formData.append('use_negative_prompt', useNegativePrompt);
+                    formData.append('model_type', modelType);
+
+                    // Seed Logic
+                    if (seedEnabled && modelType !== 'gemini') {
+                        let seedVal = null;
+                        if (seedMode === 'random') {
+                            seedVal = Math.floor(Math.random() * 999999999);
+                        } else if (seedMode === 'fixed') {
+                            seedVal = lastUsedSeed !== null ? lastUsedSeed : Math.floor(Math.random() * 999999999);
+                        } else if (seedMode === 'custom') {
+                            seedVal = customSeed;
+                        }
+                        
+                        if (seedVal !== null) {
+                            formData.append('seed', seedVal);
+                            setLastUsedSeed(seedVal);
+                        }
+                    }
+                    
+                    // Append all SACC params (Removed)
+
+                    // Append Reference Images
+                    if (refFile2) formData.append('image2', refFile2);
+                    
+                    // Custom Metadata
+                    formData.append('custom_metadata', metadataJSON);
+
+                    const res = await axios.post('/api/generate', formData);
+                    setCurrentImage(res.data.url);
+                    // Refresh history
+                    const histRes = await axios.get('/api/history');
+                    setHistory(histRes.data);
+                } catch (e) {
+                    alert(`Generation failed: ${e.message}`);
+                } finally {
+                    setIsGenerating(false);
+                }
+            };
+
+            const handleDeleteHistory = async (e, id) => {
+                e.stopPropagation();
+                if (!window.confirm("Delete this image?")) return;
+                try {
+                    await axios.delete(`/api/history/${id}`);
+                    
+                    // Check if the deleted image is currently displayed
+                    const itemToDelete = history.find(h => h.id === id);
+                    if (itemToDelete && itemToDelete.generated_image_url === currentImage) {
+                        setCurrentImage(null);
+                    }
+                    
+                    setHistory(prev => prev.filter(h => h.id !== id));
+                } catch (error) {
+                    console.error("Delete failed", error);
+                    alert("Failed to delete");
+                }
+            };
+
+            if (!appReady) return null;
+
+            return (
+                <div className="flex flex-col h-screen w-full bg-[#FAFAFA] text-slate-900 font-sans overflow-hidden">
+                    {/* Header */}
+                    <header className="h-14 bg-white border-b border-gray-200 flex items-center justify-between px-4 shrink-0 z-20 shadow-sm">
+                        <div className="flex items-center gap-4">
+                            <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center text-white font-bold shadow-indigo-200 shadow-lg">R</div>
+                            <div className="flex items-center gap-2">
+                                <h1 className="font-semibold text-sm">AI Creative Studio</h1>
+                                <span className="bg-gray-100 text-gray-500 text-xs px-2 py-0.5 rounded">SACC 2.0</span>
+                            </div>
+                        </div>
+                    </header>
+
+                    <div className="flex flex-1 overflow-hidden relative">
+                        {/* Left Sidebar */}
+                        <div className="w-72 bg-white border-r border-gray-200 flex flex-col shrink-0 z-10 transition-all duration-300">
+                            <div className="flex p-2 gap-1 border-b border-gray-100 bg-gray-50/50">
+                                <SidebarTab icon="Wrench" label="Tool" active={sidebarTab === 'tool'} onClick={() => setSidebarTab('tool')} />
+                                <SidebarTab icon="LayoutGrid" label="Preinstall" active={sidebarTab === 'preinstall'} onClick={() => setSidebarTab('preinstall')} />
+                            </div>
+
+                            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                                {sidebarTab === 'tool' && (
+                                    <div className="space-y-4">
+                                        <div className="space-y-1">
+                                            <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Enhance & Convert</h3>
+                                            <ToolActionCard icon="FileCode" color="text-orange-500" title="Image to SVG" desc="Convert raster to scalable vector" />
+                                            <ToolActionCard icon="Eraser" color="text-red-500" title="Remove BG" desc="Transparent background" />
+                                            <ToolActionCard icon="Maximize" color="text-blue-500" title="HD Upscale" desc="2x / 4x detail enhancement" />
+                                        </div>
+                                    </div>
+                                )}
+                                {sidebarTab === 'preinstall' && (
+                                    <div className="space-y-4">
+                                        <div className="grid grid-cols-2 gap-2">
+                                            {preinstalls.map((pre) => {
+                                                const IconComp = Icons[pre.icon] || Icons.Box;
+                                                const isSelected = selectedPreinstall === pre.id;
+                                                return (
+                                                    <button key={pre.id} onClick={() => handlePreinstallClick(pre)}
+                                                        className={`p-2 rounded-lg border text-left transition-all flex flex-col gap-2 h-20 justify-between ${isSelected ? 'border-indigo-600 bg-indigo-50 ring-1 ring-indigo-600' : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'}`}>
+                                                        <div className={`w-6 h-6 rounded-md flex items-center justify-center text-xs ${isSelected ? 'bg-indigo-200 text-indigo-700' : 'bg-gray-100 text-gray-600'}`}>
+                                                            <IconComp size={14} />
+                                                        </div>
+                                                        <span className="text-xs font-medium text-gray-700 leading-tight">{pre.label}</span>
+                                                    </button>
+                                                )
+                                            })}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Center Canvas */}
+                        <div className="flex-1 bg-[#F3F4F6] relative overflow-hidden flex flex-col items-center justify-center">
+                            {/* Infinite Canvas Container */}
+                            <div 
+                                ref={containerRef}
+                                className="absolute inset-0 cursor-move overflow-hidden"
+                                onWheel={handleWheel}
+                                onMouseDown={handleMouseDown}
+                                onMouseMove={handleMouseMove}
+                                onMouseUp={handleMouseUp}
+                                onMouseLeave={handleMouseUp}
+                            >
+                                <div 
+                                    className="absolute left-1/2 top-1/2 bg-white shadow-2xl rounded-lg overflow-hidden border border-gray-200"
+                                    style={{ 
+                                        width: '512px',
+                                        height: '512px',
+                                        transform: `translate(calc(-50% + ${transform.x}px), calc(-50% + ${transform.y}px)) scale(${transform.scale})`,
+                                        transition: isDragging ? 'none' : 'transform 0.1s ease-out',
+                                        transformOrigin: 'center center' // Zoom from center of the card
+                                    }}
+                                >
+                                    <div className="w-full h-full bg-slate-800 flex items-center justify-center relative overflow-hidden">
+                                        {!currentImage && (
+                                            <div className="w-full h-full flex flex-col items-center justify-center group cursor-pointer hover:bg-slate-700/30 transition-colors">
+                                                <input type="file" onChange={handleImageUpload} className="absolute inset-0 opacity-0 cursor-pointer z-10" accept="image/*" />
+                                                <div className="p-8 rounded-full bg-slate-700/50 mb-4 group-hover:bg-indigo-600/20 group-hover:scale-110 transition-all duration-300">
+                                                    <Icons.Upload size={40} className="text-slate-400 group-hover:text-indigo-400" />
+                                                </div>
+                                                <span className="text-slate-300 font-medium text-lg group-hover:text-indigo-300 transition-colors">Upload Reference Image</span>
+                                                <span className="text-slate-500 text-sm mt-2">Click or drag image here</span>
+                                            </div>
+                                        )}
+                                        {currentImage && (
+                                            <img 
+                                                src={currentImage} 
+                                                className="w-full h-full object-contain pointer-events-none select-none" 
+                                                draggable={false}
+                                            />
+                                        )}
+                                        
+                                        {isGenerating && (
+                                            <div className="absolute inset-0 bg-black/50 flex items-center justify-center text-white backdrop-blur-sm z-10 pointer-events-none">
+                                                <div className="flex flex-col items-center gap-2">
+                                                    <Icons.Sparkles className="animate-spin text-white" size={32} />
+                                                    <span className="text-white font-medium">Generating...</span>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* History */}
+                            <div className="absolute bottom-6 flex flex-col gap-2 items-center z-20 w-full px-4">
+                                <div className="bg-white/90 backdrop-blur border border-gray-200/60 p-2 rounded-2xl shadow-lg flex gap-3 items-center overflow-x-auto w-full max-w-2xl scrollbar-hide">
+                                    {history.map((h) => (
+                                        <div key={h.id} 
+                                             className={`relative group cursor-pointer w-12 h-12 flex-shrink-0 border-2 rounded-lg overflow-hidden transition-all ${currentImage === h.generated_image_url ? 'border-indigo-600 ring-2 ring-indigo-200' : 'border-transparent hover:border-gray-300'}`}
+                                             onClick={() => setCurrentImage(h.generated_image_url)}>
+                                            <img src={h.generated_image_url} className="w-full h-full object-cover bg-slate-200" />
+                                            <button 
+                                                onClick={(e) => handleDeleteHistory(e, h.id)}
+                                                className="absolute top-0 right-0 p-0.5 bg-red-500 text-white opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600"
+                                                title="Delete"
+                                            >
+                                                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Right Panel (Prompt Builder) */}
+                        <div className="w-96 bg-white border-l border-gray-200 flex flex-col shrink-0 z-10 shadow-[-5px_0_20px_rgba(0,0,0,0.02)]">
+                            <div className="p-5 flex-1 overflow-y-auto space-y-6">
+                                
+                                {/* Model Switcher */}
+                                <div className="bg-gray-50 p-1 rounded-lg border border-gray-200 flex relative">
+                                    <div 
+                                        className="absolute top-1 bottom-1 w-[calc(50%-4px)] bg-white rounded shadow-sm transition-all duration-300 ease-out border border-gray-100"
+                                        style={{ left: modelType === 'qwen' ? '4px' : 'calc(50%)' }}
+                                    ></div>
+                                    <button 
+                                        onClick={() => setModelType('qwen')}
+                                        className={`flex-1 relative z-10 text-xs font-semibold py-1.5 text-center transition-colors ${modelType === 'qwen' ? 'text-indigo-600' : 'text-gray-500 hover:text-gray-700'}`}
+                                    >
+                                        Qwen Edit
+                                    </button>
+                                    <button 
+                                        onClick={() => setModelType('gemini')}
+                                        className={`flex-1 relative z-10 text-xs font-semibold py-1.5 text-center transition-colors ${modelType === 'gemini' ? 'text-indigo-600' : 'text-gray-500 hover:text-gray-700'}`}
+                                    >
+                                        Gemini 2.5
+                                    </button>
+                                </div>
+
+                                {/* Reference Images */}
+                                <div className="flex justify-center">
+                                    {/* Ref Image (2) */}
+                                    <div className="w-1/2 aspect-square bg-gray-50 border border-gray-200 rounded-lg relative flex items-center justify-center overflow-hidden group hover:border-indigo-300 transition-colors">
+                                        {!refImage2 && (
+                                            <>
+                                                <input type="file" onChange={handleRef2Upload} className="absolute inset-0 opacity-0 cursor-pointer z-10" accept="image/*" />
+                                                <div className="flex flex-col items-center justify-center p-2 text-center">
+                                                     <Icons.Upload size={20} className="text-gray-400 mb-1 group-hover:text-indigo-400 transition-colors" />
+                                                     <div className="text-[10px] text-gray-500 font-medium group-hover:text-indigo-500 transition-colors">reference image (2)</div>
+                                                </div>
+                                            </>
+                                        )}
+                                        {refImage2 && (
+                                            <>
+                                                <img src={refImage2} className="w-full h-full object-cover" />
+                                                <button onClick={removeRef2} className="absolute top-1 right-1 bg-black/50 hover:bg-red-500 text-white rounded-full p-1 z-20 transition-colors backdrop-blur-sm">
+                                                    <Icons.X size={12} />
+                                                </button>
+                                            </>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {/* Prompt Display */}
+                                <div className="space-y-2">
+                                    <label className="text-xs font-bold text-gray-700 uppercase tracking-wide">Custom Instruction / Free Input</label>
+                                    <textarea value={fullPrompt} onChange={(e) => setFullPrompt(e.target.value)} className="w-full h-32 p-3 text-sm bg-gray-50 border border-gray-200 rounded-xl resize-none focus:ring-2 focus:ring-indigo-500 outline-none text-gray-600" placeholder="Type your custom instructions here..."></textarea>
+                                    
+                                    {modelType === 'qwen' && (
+                                    <div className="flex items-center gap-2 pt-1">
+                                        <input 
+                                            type="checkbox" 
+                                            id="useNegative" 
+                                            checked={useNegativePrompt} 
+                                            onChange={(e) => setUseNegativePrompt(e.target.checked)} 
+                                            className="w-4 h-4 text-indigo-600 bg-gray-100 border-gray-300 rounded focus:ring-indigo-500 focus:ring-2"
+                                        />
+                                        <label htmlFor="useNegative" className="text-xs text-gray-500 select-none cursor-pointer">
+                                            Enable Optimized Negative Prompt
+                                        </label>
+                                    </div>
+                                    )}
+                                </div>
+                                
+                                {/* Metadata Editor */}
+                                <div className="space-y-2 pt-4 border-t border-gray-100">
+                                    <div className="flex items-center justify-between">
+                                        <label className="text-xs font-bold text-gray-700 uppercase tracking-wide">Metadata (Alpha Channel)</label>
+                                        <div className="flex items-center gap-2">
+                                            <input 
+                                                type="checkbox" 
+                                                id="syncMetadata" 
+                                                checked={syncMetadata} 
+                                                onChange={(e) => setSyncMetadata(e.target.checked)} 
+                                                className="w-3 h-3 text-indigo-600 bg-gray-100 border-gray-300 rounded focus:ring-indigo-500 focus:ring-2"
+                                            />
+                                            <label htmlFor="syncMetadata" className="text-[10px] text-gray-500 select-none cursor-pointer">
+                                                Auto-Sync
+                                            </label>
+                                        </div>
+                                    </div>
+                                    
+                                    {/* Task Type Selector */}
+                                    <div className="flex flex-wrap gap-2">
+                                        {['TagStyleTransfer', 'TagElementTransfer', 'ImgStyleTransfer', 'ImgElementTransfer'].map(type => (
+                                            <button
+                                                key={type}
+                                                onClick={() => setTaskType(type)}
+                                                className={`px-2 py-1 text-[10px] border rounded transition-colors ${taskType === type ? 'bg-indigo-50 border-indigo-200 text-indigo-700' : 'bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100'}`}
+                                            >
+                                                {type}
+                                            </button>
+                                        ))}
+                                        <button onClick={() => setTaskType("")} className="px-2 py-1 text-[10px] border border-gray-200 rounded bg-gray-50 text-gray-400 hover:bg-gray-100">Clear</button>
+                                    </div>
+
+                                    <textarea 
+                                        value={metadataJSON} 
+                                        onChange={(e) => {
+                                            setMetadataJSON(e.target.value);
+                                            setSyncMetadata(false); 
+                                        }} 
+                                        className="w-full h-40 p-3 text-xs font-mono bg-gray-900 text-green-400 border border-gray-700 rounded-xl resize-none focus:ring-2 focus:ring-indigo-500 outline-none" 
+                                        placeholder="{ ... }"
+                                    ></textarea>
+                                </div>
+
+                                {/* SACC Builder Removed */}
+                            </div>
+                            
+                            <div className="p-4 border-t border-gray-200 bg-gray-50 space-y-4">
+                                {/* Seed Module */}
+                                {modelType === 'qwen' && (
+                                <div className="space-y-2">
+                                    <div className="flex items-center justify-between">
+                                        <label className="text-xs font-bold text-gray-700 uppercase tracking-wide flex items-center gap-2">
+                                            <Icons.Hash size={14} />
+                                            Seed Control
+                                        </label>
+                                        <div className="flex items-center gap-2">
+                                             <span className="text-xs text-gray-500">{seedEnabled ? 'Enabled' : 'Disabled'}</span>
+                                             <button 
+                                                onClick={() => setSeedEnabled(!seedEnabled)}
+                                                className={`w-8 h-4 rounded-full relative transition-colors ${seedEnabled ? 'bg-indigo-600' : 'bg-gray-300'}`}
+                                             >
+                                                <div className={`absolute top-0.5 w-3 h-3 bg-white rounded-full transition-all ${seedEnabled ? 'left-4.5' : 'left-0.5'}`} style={{left: seedEnabled ? '1.125rem' : '0.125rem'}}></div>
+                                             </button>
+                                        </div>
+                                    </div>
+                                    
+                                    {seedEnabled && (
+                                        <div className="bg-white p-3 rounded-xl border border-gray-200 space-y-3">
+                                            <div className="flex p-1 bg-gray-100 rounded-lg">
+                                                {['random', 'fixed', 'custom'].map(mode => (
+                                                    <button 
+                                                        key={mode}
+                                                        onClick={() => {
+                                                            setSeedMode(mode);
+                                                            if (mode === 'fixed' && lastUsedSeed !== null) {
+                                                                // When switching to fixed, we want to ensure we "lock" the last seed.
+                                                                // It's already in lastUsedSeed, and fixed mode reads from there.
+                                                            }
+                                                            if (mode === 'custom' && lastUsedSeed !== null) {
+                                                                // Pre-fill custom input with last used seed for convenience
+                                                                setCustomSeed(lastUsedSeed);
+                                                            }
+                                                        }}
+                                                        className={`flex-1 py-1.5 text-xs font-medium rounded-md capitalize transition-all ${seedMode === mode ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+                                                    >
+                                                        {mode}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                            
+                                            {seedMode === 'custom' && (
+                                                <div className="flex items-center gap-2">
+                                                    <span className="text-xs text-gray-500">Seed:</span>
+                                                    <input 
+                                                        type="number" 
+                                                        value={customSeed}
+                                                        onChange={(e) => {
+                                                            const val = parseInt(e.target.value);
+                                                            if (!isNaN(val) && val <= 999999999) {
+                                                                setCustomSeed(val);
+                                                            } else if (e.target.value === '') {
+                                                                setCustomSeed(0);
+                                                            }
+                                                        }}
+                                                        className="flex-1 bg-gray-50 border border-gray-200 rounded px-2 py-1 text-xs outline-none focus:border-indigo-500"
+                                                        placeholder="Enter seed..."
+                                                    />
+                                                </div>
+                                            )}
+                                            {seedMode === 'fixed' && (
+                                                <div className="text-xs text-gray-500 bg-gray-50 p-2 rounded border border-gray-100">
+                                                    Fixed Seed: <span className="font-mono text-indigo-600 font-bold">{lastUsedSeed !== null ? lastUsedSeed : '(None yet)'}</span>
+                                                </div>
+                                            )}
+                                            {seedMode === 'random' && (
+                                                 <div className="text-xs text-gray-400 italic text-center">
+                                                     {lastUsedSeed !== null ? 
+                                                        <span>Last Random Seed: <span className="font-mono text-indigo-600 font-bold">{lastUsedSeed}</span></span> 
+                                                        : "Will generate random seed"}
+                                                 </div>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+                                )}
+
+                                <button onClick={handleGenerate} disabled={isGenerating} className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-3 rounded-xl shadow-lg flex items-center justify-center gap-2 disabled:opacity-50 transition-all">
+                                    <Icons.Sparkles size={18} className={isGenerating ? "animate-spin" : ""} />
+                                    {isGenerating ? "Generating..." : "Recraft Selection"}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function SidebarTab({ icon, label, active, onClick }) {
+            const IconComp = Icons[icon] || Icons.Box;
+            return (
+                <button onClick={onClick} className={`flex-1 flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-lg transition-all text-xs font-medium ${active ? 'bg-white text-indigo-600 shadow-sm ring-1 ring-gray-200' : 'text-gray-500 hover:bg-gray-100 hover:text-gray-900'}`}>
+                    <IconComp size={18} />
+                    <span>{label}</span>
+                </button>
+            );
+        }
+
+        function ToolActionCard({ icon, color, title, desc }) {
+            const IconComp = Icons[icon] || Icons.Box;
+            return (
+                <button className="w-full flex items-start gap-3 p-3 rounded-xl border border-gray-200 bg-white hover:border-indigo-400 hover:shadow-sm transition-all text-left group">
+                    <div className={`mt-0.5 p-2 bg-gray-50 rounded-lg group-hover:bg-indigo-50 transition-colors ${color}`}>
+                        <IconComp size={18} />
+                    </div>
+                    <div>
+                        <div className="text-sm font-semibold text-gray-900 group-hover:text-indigo-700">{title}</div>
+                        <div className="text-[10px] text-gray-500 leading-tight mt-0.5">{desc}</div>
+                    </div>
+                </button>
+            );
+        }
+
+
+
+        ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+    </script>
+</body>
+</html>
