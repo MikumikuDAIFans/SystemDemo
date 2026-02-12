@@ -1,0 +1,30 @@
+# 忽略敏感信息 (Ignore sensitive information)
+backend/.env
+
+# 忽略重型依赖库 (Ignore heavy dependency libraries)
+frontend/node_modules/
+
+# 忽略 Python 缓存和临时文件 (Ignore Python cache and temporary files)
+**/__pycache__/
+*.py[cod]
+*$py.class
+backend/.pytest_cache/
+
+# 忽略数据库文件 (Ignore database files)
+backend/app.db
+
+# 忽略日志文件 (Ignore log files)
+*.log
+
+# 忽略数据内容但保留目录结构 (Ignore data contents but keep directory structure)
+backend/history/**
+backend/preinstalls_data/**
+backend/templates_data/**
+!backend/history/**/
+!backend/preinstalls_data/**/
+!backend/templates_data/**/
+!**/.gitkeep
+
+# 忽略本地 IDE 配置 (Ignore local IDE configurations)
+.vscode/
+.idea/

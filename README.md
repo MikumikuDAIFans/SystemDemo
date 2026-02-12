@@ -85,11 +85,20 @@ pip install fastapi uvicorn sqlalchemy requests python-multipart pillow python-d
 ```
 
 ### 4.2 配置文件
-在 `backend/` 创建 `.env` 文件并填入您的 API 密钥：
+系统使用环境变量管理敏感信息。**请务必不要将 `.env` 文件上传至公开仓库。**
+1. 在 `backend/` 目录下，根据 `.env.example` 模板创建一个 `.env` 文件。
+2. 填入您的 API 密钥：
 ```properties
+#  SiliconFlow API 配置
 API_KEY=your_siliconflow_key
+API_URL=https://api.siliconflow.cn/v1/images/generations
+MODEL=Qwen/Qwen-Image-Edit-2509
+API_KEYS_POOL=key1,key2,key3
+
+# Google API 配置
 GoogleAPIKey=your_gemini_key
-TagAnalyseMode=Qwen/Qwen2.5-VL-72B-Instruct
+GoogleURL=https://generativelanguage.googleapis.com
+GoogleModel=gemini-2.5-flash-image
 ```
 
 ### 4.3 数据库维护
